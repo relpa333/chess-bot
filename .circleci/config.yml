@@ -1,0 +1,50 @@
+version: 2.1
+
+jobs:
+  train-chess:
+    docker:
+      - image: cimg/python:3.11
+    resource_class: medium
+    steps:
+      - checkout
+
+      - run:
+          name: python-chess kur
+          command: pip install --no-cache-dir python-chess
+
+      - run:
+          name: Gece boyu hizli egitim (4.5 saat)
+          no_output_timeout: 5h
+          command: |
+            CORES=$(nproc)
+            echo "Kullanilan CPU cekirdegi: $CORES"
+            python3 chess_sqlite_trainer.py \
+              --db chess_ai_memory.db \
+              --hours 4.5 \
+              --batch-size 2000 \
+              --depth 1 \
+              --max-plies 70 \
+              --epsilon 0.08 \
+              --workers "$CORES"
+
+      - run:
+          name: Lichess bot icin JSON disa aktar
+          command: |
+            python3 chess_sqlite_trainer.py \
+              --db chess_ai_memory.db \
+              --export-json chess_ai_memory.json \
+              --min-visits 3
+            ls -lh chess_ai_memory.*
+
+      - store_artifacts:
+          path: chess_ai_memory.db
+          destination: chess_ai_memory.db
+
+      - store_artifacts:
+          path: chess_ai_memory.json
+          destination: chess_ai_memory.json
+
+workflows:
+  train-workflow:
+    jobs:
+      - train-chess
