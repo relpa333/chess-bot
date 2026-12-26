@@ -1,0 +1,63 @@
+name: Gece Boyu Satranc Egitimi
+
+on:
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: "Egitim suresi (saat)"
+        required: false
+        default: "5.5"
+      depth:
+        description: "Arama derinligi (1 hizli, 2 daha guclu)"
+        required: false
+        default: "1"
+
+permissions:
+  contents: read
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+
+    steps:
+      - name: Repo dosyalarini al
+        uses: actions/checkout@v4
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: python-chess kur
+        run: pip install --no-cache-dir python-chess
+
+      - name: 2 asamali egitim calistir
+        run: |
+          CORES=$(nproc)
+          echo "Kullanilan CPU cekirdegi: $CORES"
+          python3 chess_sqlite_trainer.py \
+            --db chess_ai_memory.db \
+            --hours "${{ inputs.hours }}" \
+            --batch-size 2000 \
+            --depth "${{ inputs.depth }}" \
+            --max-plies 70 \
+            --epsilon 0.08 \
+            --workers "$CORES"
+
+      - name: Lichess bot icin JSON disa aktar
+        run: |
+          python3 chess_sqlite_trainer.py \
+            --db chess_ai_memory.db \
+            --export-json chess_ai_memory.json \
+            --min-visits 3
+          ls -lh chess_ai_memory.*
+
+      - name: Egitilmis dosyalari indirilebilir artifact olarak kaydet
+        uses: actions/upload-artifact@v4
+        with:
+          name: trained-chess-memory
+          path: |
+            chess_ai_memory.db
+            chess_ai_memory.json
+          retention-days: 14
